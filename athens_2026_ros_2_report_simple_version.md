@@ -1,8 +1,8 @@
 # ROS 2 and the STM32 Station: Project Report
 **ATHENS Week 2026 — Introduction to ROS 2**
 
-* **Author(s):** `Alexandre Dziedzic-Tomas, Bogdan [Last Name]`
-* **Institution:** `[TO FILL IN: School / University]`
+* **Author(s):** `Alexandre Dziedzic-Tomas, Dumitriu Bogdan-Costin`
+* **Institution:** `, National University of Science and Technology POLITEHNICA Bucharest`
 * **Group ID / Namespace:** `group_6`
 * **ROS_DOMAIN_ID:** `1`
 * **ROS 2 Distribution:** Jazzy Jalisco
