@@ -41,11 +41,15 @@ The physical station combines five main elements:
 * **IMU:** MPU6050 (GY-521) providing 3-axis linear acceleration ($\text{m/s}^2$) and 3-axis angular velocity ($\text{rad/s}$).
 
 > **[INSERT PHOTO: Figure 1 — Your photo of the STM32 testbed from V1 (cleaned caption identifying the Nucleo board, L6206 driver, DC motor, encoder, and MPU6050).]**
+![Figure 1: STM32 hardware testbed connected to the host PC](images/components.jpeg)
 
 ### 2.2 PWM & H-Bridge Motor Control
 To regulate motor speed and direction from digital microcontroller pins, we use **Pulse Width Modulation (PWM)** combined with an **H-bridge**:
 * **PWM:** By switching a fixed supply voltage $V_{\text{supply}}$ on and off at high frequency with a given duty cycle, the motor experiences an average voltage $V_{\text{avg}} = \text{duty cycle} \times V_{\text{supply}}$. Commands are bounded to $[-250, 250]$, where the magnitude sets the duty cycle and the sign sets the rotation direction.
 * **H-Bridge:** Four MOSFET transistors ($Q_1$–$Q_4$) are driven in diagonal pairs ($Q_1 + Q_4$ for forward rotation, $Q_2 + Q_3$ for reverse rotation, all off to stop), while same-side transistors are never activated simultaneously to avoid short-circuiting the power supply.
+
+![Figure 2: H-bridge MOSFET schematic](images/H-bridge.jpeg)
+
 
 ### 2.3 Serial Protocol & Embedded Modes
 The host PC communicates with the STM32 over USB serial (`pyserial`, `115200` baud) using brace-delimited ASCII frames:
@@ -320,6 +324,7 @@ For the Galileo robot (`sim_galileo_gazebo`), the **Bug0** reactive navigation a
 
 
 > **[INSERT PHOTO: Figure 2 — Photo of the real Galileo mobile robot from your V1 (with clean caption).]**
+![Figure 3: Real Galileo robot during experimental testing](images/robot1.jpeg)
 
 Because both the Gazebo simulation and the physical Galileo platform expose identical `/scan` and `/cmd_vel` ROS 2 interfaces, the same Bug0 node can be transferred from simulation to the real robot without changing the navigation logic.
 
