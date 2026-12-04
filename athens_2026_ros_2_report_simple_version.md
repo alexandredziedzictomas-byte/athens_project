@@ -176,6 +176,73 @@ data_files=[
 ```
 
 `[TO FILL IN (optional): Paste your stm_station_launch.py code here if you have it, otherwise keep this explanation as is.]`
+```python
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    master_group_id_arg = DeclareLaunchArgument(
+        'master_group_id', default_value='1'
+    )
+    slave_group_id_arg = DeclareLaunchArgument(
+        'slave_group_id', default_value='2'
+    )
+
+    master_group_id = LaunchConfiguration('master_group_id')
+    slave_group_id = LaunchConfiguration('slave_group_id')
+
+    serial_node = Node(
+        package='stm_station',
+        executable='serial_node_pub_sub',
+        name='stm_serial_node',
+        output='screen'
+    )
+
+    control_node_poscontrol = Node(
+        package='stm_station',
+        executable='control_node_master_slave_poscontrol',
+        name='stm_control_node',
+        parameters=[{
+            'master_group_id': master_group_id,
+            'slave_group_id': slave_group_id,
+        }],
+        output='screen'
+    )
+
+    control_node_impedance = Node(
+        package='stm_station',
+        executable='control_node_master_slave_impedance_control',
+        name='stm_control_node_impedance',
+        parameters=[{
+            'master_group_id': master_group_id,
+            'slave_group_id': slave_group_id,
+        }],
+        output='screen'
+    )
+
+    visualization_node = Node(
+        package='stm_station',
+        executable='visualization_node',
+        name='stm_visualization_node',
+        parameters=[{
+            'group_id': master_group_id,
+        }],
+        output='screen'
+    )
+
+    return LaunchDescription([
+        master_group_id_arg,
+        slave_group_id_arg,
+        serial_node,
+        control_node_poscontrol,
+        control_node_impedance,
+        visualization_node,
+    ])
+
+```
 
 ---
 
@@ -187,6 +254,56 @@ To visualize the state of the STM32 station in 3D inside **RViz2**, `stm_visuali
   $$v_k = v_{k-1} + a_k \Delta t, \qquad p_k = p_{k-1} + v_k \Delta t$$
 
 `[TO FILL IN (optional): Paste the key snippet of your 11_stm_visualization.py here if you completed it.]`
+```python
+def stm_state_callback(self, msg):
+        """
+        Callback for receiving STM data, updating position and orientation, and broadcasting TF transform.
+        
+        :param msg: STMState message containing IMU acceleration and encoder data.
+        """
+
+        # Step 3.1: Read acceleration and encoder data from the STMState message
+        linear_acceleration = np.array([msg.accel_x, msg.accel_y, msg.accel_z])  # Acceleration data from the IMU
+
+        # Step 3.2 TODO: Update the rotation based on the received motors turns
+        # Change the units from encoder ticks to radians, remember that 1 revolution = 2*pi radians, 
+        # the reduction ratio is 1:9.7, and the encoder has 24 ticks per revolution
+        self.rotation = (msg.motor_encoder/24)*2*math.pi
+
+
+        # Step 3.2 TODO: If it is the first reading, set the offset acceleration       
+        if self.first_reading:                          # Check if it is the first reading
+            self.first_reading = False                  # Set the first reading flag to False
+            self.offset_acceleration = np.array(linear_acceleration)    # Set the offset acceleration
+
+        # Step 3.3 Integrate acceleration to get velocity and position
+        # Get the elapsed time since the last reading
+        current_time = self.get_clock().now()                       # Get the current time
+        dt = (current_time - self.last_time).nanoseconds * 1e-9     # Convert to seconds
+        self.last_time = current_time                               # Update the last time  
+
+        # Step 3.4 TODO: Remove the offset acceleration from the received acceleration
+        corrected_accel = linear_acceleration - self.offset_acceleration  # Corrected acceleration
+
+        # Step 3.5 Integrate the corrected acceleration to get velocity and position
+        # Avoid Drift: Integrate only when the acceleration is greater than a given threshold
+        threshold = 0.5
+        if np.linalg.norm(corrected_accel) > threshold:
+            # Integrate the acceleration to get the position
+            self.velocity[0] = self.velocity[0] + corrected_accel[0] * dt  # Update velocity in x direction
+            self.velocity[1] = self.velocity[1] + corrected_accel[1] * dt  # Update velocity in y direction
+            self.velocity[2] = self.velocity[2] + corrected_accel[2] * dt  # Update velocity in z direction
+            
+            # TODO: Integrate the velocity to get the position
+            self.position[0] = self.position[0] + self.velocity[0]*dt
+            self.position[1] = self.position[1] + self.velocity[1]*dt
+            self.position[2] = self.position[2] + self.velocity[2]*dt
+
+        # Step 3.6: Broadcast the TF transform
+        self.broadcast_transform()
+```
+
+
 
 **Observations:** While the encoder-driven rotation accurately tracks the motor shaft in RViz2, the integrated 3D position exhibits rapid quadratic drift ($\propto t^2$) because small constant accelerometer offsets and uncompensated gravity projections are integrated twice over time.
 
@@ -201,9 +318,6 @@ For the Galileo robot (`sim_galileo_gazebo`), the **Bug0** reactive navigation a
 * When the front sector is clear beyond a safety threshold, the robot moves forward (`linear.x > 0`).
 * When an obstacle is detected ahead, the robot rotates (`angular.z`) toward the more open side until the path clears again.
 
-```python
-# [TO FILL IN (optional): Paste the core obstacle-avoidance logic from 13_bug0_lidar_stm.py if you have it.]
-```
 
 > **[INSERT PHOTO: Figure 2 — Photo of the real Galileo mobile robot from your V1 (with clean caption).]**
 
@@ -213,10 +327,6 @@ Because both the Gazebo simulation and the physical Galileo platform expose iden
 In `stm_turtlebot_control` (`12_stm_turtlebot_control.py`), the STM32 station acts as a physical remote controller for simulated (TurtleBot3 in Gazebo) and real mobile robots by subscribing to `/group_6/stm_state` and publishing `Twist` messages to `/cmd_vel`:
 * **Forward speed (`linear.x`):** Proportional to `motor_velocity`.
 * **Turning rate (`angular.z`):** Proportional to the IMU gyroscope reading (`gyro_z`).
-
-```python
-# [TO FILL IN (optional): Paste the velocity mapping lines from 12_stm_turtlebot_control.py if you have them.]
-```
 
 ---
 
